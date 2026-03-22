@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Market Signals</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #08090d;
+      --panel: #111318;
+      --border: #1e1e2a;
+      --text: #d4d4d8;
+      --muted: #71717a;
+      --accent: #d4973b;
+      --pos: #4ade80;
+      --neg: #f87171;
+      --reveal: #4ade80;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: "Instrument Sans", sans-serif; }
+    .mono { font-family: "IBM Plex Mono", monospace; }
+    .screen { display: none; min-height: 100vh; padding: 16px; }
+    .screen.active { display: block; animation: fade 220ms ease-out; }
+    @keyframes fade { from {opacity: 0;} to {opacity: 1;} }
+    .card { background: var(--panel); border: 1px solid var(--border); padding: 12px; }
+    .title { max-width: 900px; margin: 10vh auto; text-align: center; }
+    .title h1 { margin: 0 0 14px; font-size: clamp(32px, 7vw, 64px); font-family: "IBM Plex Mono", monospace; }
+    .title p { color: var(--muted); max-width: 700px; margin: 8px auto; }
+    .btn { margin-top: 16px; background: var(--accent); color: #111318; border: 1px solid #835d27; padding: 10px 14px; cursor: pointer; border-radius: 3px; font-family: "IBM Plex Mono", monospace; font-weight: 600; text-transform: uppercase; }
+    .btn:disabled { background: #4a4a4a; color: #aaa; border-color: #4a4a4a; cursor: not-allowed; }
+    .top { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-bottom: 12px; font-family: "IBM Plex Mono", monospace; font-size: 14px; }
+    .top > div { background: var(--panel); border: 1px solid var(--border); padding: 10px; min-height: 44px; display: flex; align-items: center; }
+    .mode-blind { color: var(--accent); animation: pulse 1.8s ease-in-out infinite; }
+    .mode-revealed { color: var(--reveal); animation: pulse 1.8s ease-in-out infinite; }
+    @keyframes pulse { 0% {opacity:1;} 50% {opacity:0.75;} 100% {opacity:1;} }
+    .grid { display: grid; grid-template-columns: 1fr 1.35fr 1fr; gap: 10px; }
+    .panel h3 { margin: 0 0 10px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; font-family: "IBM Plex Mono", monospace; }
+    .row { display: flex; justify-content: space-between; gap: 8px; margin: 4px 0; font-size: 14px; }
+    .value { font-family: "IBM Plex Mono", monospace; }
+    .divider { height: 1px; background: var(--border); margin: 10px 0; }
+    .tiny { color: var(--muted); font-size: 12px; }
+    .order, .stock, .bid, .op { display: grid; gap: 6px; align-items: center; margin-bottom: 6px; font-size: 13px; }
+    .order { grid-template-columns: 1fr auto auto; }
+    .stock { grid-template-columns: 1fr auto; }
+    .stock.over { color: var(--neg); }
+    .product { display: grid; grid-template-columns: 1fr auto; border: 1px solid var(--border); padding: 8px; margin-bottom: 8px; }
+    .product-head { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+    .qty { display: flex; align-items: center; gap: 4px; }
+    .qty button { width: 22px; height: 22px; border: 1px solid #364053; background: #171d29; color: var(--text); cursor: pointer; }
+    .qty input { width: 52px; background: #0f1218; color: var(--text); border: 1px solid #30394a; text-align: center; font-family: "IBM Plex Mono", monospace; padding: 4px; }
+    .matrix { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .sub { border: 1px solid var(--border); padding: 8px; }
+    .sub h4, .post h4 { margin: 0 0 8px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; font-family: "IBM Plex Mono", monospace; }
+    .pressure { display: grid; grid-template-columns: 90px 1fr auto; gap: 8px; align-items: center; margin-bottom: 6px; font-size: 13px; }
+    .bar { font-family: "IBM Plex Mono", monospace; letter-spacing: .8px; }
+    .low { color: var(--pos); } .moderate { color: var(--text); } .high { color: var(--accent); } .critical { color: var(--neg); }
+    .hint { border: 1px solid var(--border); padding: 8px; color: #b9bac4; line-height: 1.35; margin-top: 8px; font-size: 13px; }
+    .bidgroup { border: 1px solid var(--border); padding: 8px; margin-bottom: 10px; }
+    .bidgroup h4 { margin: 0 0 8px; font-size: 12px; color: var(--muted); text-transform: uppercase; font-family: "IBM Plex Mono", monospace; }
+    .bid { grid-template-columns: 1fr auto auto; border-top: 1px solid #171c25; padding-top: 5px; }
+    .bid:first-of-type { border-top: 0; padding-top: 0; }
+    .displaced { opacity: 0.42; text-decoration: line-through; transition: opacity 180ms ease-out; }
+    .partial { opacity: 0.65; }
+    .tag { color: var(--accent); font-size: 11px; font-family: "IBM Plex Mono", monospace; }
+    .results { margin-top: 10px; min-height: 220px; }
+    .resolution { border: 1px solid var(--border); padding: 10px; }
+    .resolution ul { margin: 10px 0; padding-left: 16px; max-height: 180px; overflow-y: auto; }
+    .resolution li { margin-bottom: 6px; font-size: 13px; }
+    .post { border: 1px solid var(--border); padding: 10px; animation: rise 300ms ease-out; }
+    @keyframes rise { from { transform: translateY(10px); opacity: 0;} to { transform: translateY(0); opacity: 1;} }
+    .op { grid-template-columns: 1fr auto auto; border-top: 1px solid #1a212d; padding-top: 6px; }
+    .op:first-of-type { border-top: 0; padding-top: 0; }
+    .pos { color: var(--pos); } .neg { color: var(--neg); }
+    .summary, .final { max-width: 1000px; margin: 40px auto; }
+    .summary h2, .final h2 { margin-top: 0; font-family: "IBM Plex Mono", monospace; }
+    table { width: 100%; border-collapse: collapse; font-family: "IBM Plex Mono", monospace; font-size: 14px; }
+    th, td { border-top: 1px solid var(--border); padding: 8px 6px; text-align: right; }
+    th:first-child, td:first-child { text-align: left; }
+    .thesis { margin-top: 12px; border: 1px solid var(--border); padding: 12px; color: #bdbdc7; line-height: 1.45; }
+    .warn { color: var(--neg); font-size: 12px; margin-top: 6px; }
+    @media (max-width: 900px) {
+      .top, .grid, .matrix { grid-template-columns: 1fr; }
+      .product, .pressure, .order, .bid, .op { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <section id="titleScreen" class="screen active">
+    <div class="title card">
+      <h1>MARKET SIGNALS</h1>
+      <p>You run a manufacturing board. Dealers want cars. Outside sectors want your inputs.</p>
+      <p>First run is blind. Second run reveals exact outside bids. Same seed, same economy.</p>
+      <p>The difference in outcomes is the lesson.</p>
+      <button id="startBlindBtn" class="btn">Start Blind Run</button>
+    </div>
+  </section>
+
+  <section id="gameScreen" class="screen">
+    <div class="top">
+      <div id="modeBadge" class="mono"></div>
+      <div id="roundLabel" class="mono"></div>
+      <div id="seedLabel" class="mono"></div>
+    </div>
+    <div class="grid">
+      <div id="briefingPanel" class="panel card"></div>
+      <div id="allocationPanel" class="panel card"></div>
+      <div id="marketPanel" class="panel card"></div>
+    </div>
+    <div id="resultsPanel" class="panel card results"></div>
+  </section>
+
+  <section id="summaryScreen" class="screen">
+    <div id="summaryWrap" class="summary card"></div>
+  </section>
+
+  <section id="finalScreen" class="screen">
+    <div id="finalWrap" class="final card"></div>
+  </section>
+
+  <script>
+    const INPUTS = {
+      steel: { name: "Steel", startStock: 25, restockPerRound: 18, carryoverRate: 0.5 },
+      rubber: { name: "Rubber", startStock: 20, restockPerRound: 14, carryoverRate: 0.5 },
+      electronics: { name: "Electronics", startStock: 10, restockPerRound: 7, carryoverRate: 0.5 },
+      labor: { name: "Labor", startStock: 40, restockPerRound: 30, carryoverRate: 0.0 }
+    };
+
+    const PRODUCTS = {
+      economy: { name: "Economy Car", recipe: { steel: 3, rubber: 2, electronics: 1, labor: 4 }, baseQty: [3, 5], price: 8200 },
+      sedan: { name: "Family Sedan", recipe: { steel: 4, rubber: 2, electronics: 2, labor: 5 }, baseQty: [2, 4], price: 11500 },
+      van: { name: "Delivery Van", recipe: { steel: 5, rubber: 3, electronics: 1, labor: 6 }, baseQty: [1, 3], price: 13800 }
+    };
+
+    const SECTORS = [
+      { id: "hospital", name: "Hospital Authority", primaryInput: "electronics", secondaryInput: "steel" },
+      { id: "telecom", name: "Telecom Board", primaryInput: "electronics", secondaryInput: "labor" },
+      { id: "defense", name: "Defense Contractor", primaryInput: "electronics", secondaryInput: "steel" },
+      { id: "construction", name: "Construction Bureau", primaryInput: "steel", secondaryInput: "labor" },
+      { id: "transit", name: "Transit Agency", primaryInput: "rubber", secondaryInput: "steel" }
+    ];
+
+    const PRICE_BANDS = {
+      electronics: { min: 1800, max: 3500, mid: 2650, target: 2500 },
+      steel: { min: 800, max: 1600, mid: 1200, target: 1100 },
+      rubber: { min: 500, max: 1100, mid: 800, target: 760 },
+      labor: { min: 300, max: 700, mid: 500, target: 470 }
+    };
+
+    const HINT_POOL = [
+      { trigger: "electronics_high", text: "Hospital procurement offices report unusual equipment stress." },
+      { trigger: "electronics_high", text: "Defense ministry flagged electronics as priority acquisition." },
+      { trigger: "steel_high", text: "Construction tenders for steel appear aggressive this period." },
+      { trigger: "steel_low", text: "Infrastructure spending reportedly paused. Steel demand may soften." },
+      { trigger: "rubber_high", text: "Transit maintenance requests for rubber compounds are rising." },
+      { trigger: "rubber_low", text: "Tire inventory reports suggest rubber pressure is easing." },
+      { trigger: "labor_high", text: "Multiple sectors competing for skilled labor this period." },
+      { trigger: "shock", text: "Market conditions shifted unexpectedly. Previous assumptions may not hold." },
+      { trigger: "general", text: "Outside procurement activity appears elevated across several inputs." },
+      { trigger: "general", text: "Sector memos suggest moderate competition for key materials." }
+    ];
+
+    const INPUT_LIST = Object.keys(INPUTS);
+    const PRODUCT_LIST = Object.keys(PRODUCTS);
+    const ROUND_COUNT = 6;
+
+    const state = {
+      seed: null,
+      rounds: [],
+      screen: "title",
+      mode: "blind",
+      roundIndex: 0,
+      phase: "idle",
+      stocks: null,
+      allocation: null,
+      benchmark: null,
+      roundResult: null,
+      lastRoundSummary: null,
+      runResults: { blind: [], revealed: [] },
+      cumulative: { blind: { revenue: 0, benchmark: 0 }, revealed: { revenue: 0, benchmark: 0 } },
+      resolutionRunning: false
+    };
+
+    const dom = {
+      screens: {
+        title: document.getElementById("titleScreen"),
+        game: document.getElementById("gameScreen"),
+        summary: document.getElementById("summaryScreen"),
+        final: document.getElementById("finalScreen")
+      },
+      modeBadge: document.getElementById("modeBadge"),
+      roundLabel: document.getElementById("roundLabel"),
+      seedLabel: document.getElementById("seedLabel"),
+      briefingPanel: document.getElementById("briefingPanel"),
+      allocationPanel: document.getElementById("allocationPanel"),
+      marketPanel: document.getElementById("marketPanel"),
+      resultsPanel: document.getElementById("resultsPanel"),
+      summaryWrap: document.getElementById("summaryWrap"),
+      finalWrap: document.getElementById("finalWrap")
+    };
+
+    function mulberry32(seed) {
+      return function () {
+        seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+        let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+
+    function fmtMoney(n) { return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(Math.round(n)); }
+    function fmtSigned(n) { return `${n >= 0 ? "+" : "-"}${fmtMoney(Math.abs(n))}`; }
+    function pct(v, b) { return (!b || b <= 0) ? "0.0%" : `${((v / b) * 100).toFixed(1)}%`; }
+    function randInt(rng, min, max) { return Math.floor(rng() * (max - min + 1)) + min; }
+    function randBetween(rng, min, max) { return rng() * (max - min) + min; }
+    function pick(rng, arr) { return arr[Math.floor(rng() * arr.length)]; }
+    function uniq(arr) { return Array.from(new Set(arr)); }
+    function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+    function levelBars(level) { if (level === "critical") return 5; if (level === "high") return 4; if (level === "moderate") return 3; return 2; }
+
+    function createEmptyAllocation() { return { economy: 0, sedan: 0, van: 0 }; }
+    function getInitialStocks() {
+      const out = {};
+      for (const input of INPUT_LIST) out[input] = INPUTS[input].startStock;
+      return out;
+    }
+
+    function nextStocksFromLeftover(leftover) {
+      const next = {};
+      for (const input of INPUT_LIST) {
+        if (input === "labor") {
+          next[input] = INPUTS[input].restockPerRound;
+        } else {
+          const cap = Math.floor(INPUTS[input].carryoverRate * INPUTS[input].restockPerRound);
+          const carry = Math.min(leftover[input] || 0, cap);
+          next[input] = INPUTS[input].restockPerRound + carry;
+        }
+      }
+      return next;
+    }
+
+    function sumInputUse(allocation) {
+      const used = { steel: 0, rubber: 0, electronics: 0, labor: 0 };
+      for (const p of PRODUCT_LIST) {
+        const qty = allocation[p] || 0;
+        const rec = PRODUCTS[p].recipe;
+        for (const input of INPUT_LIST) used[input] += rec[input] * qty;
+      }
+      return used;
+    }
+
+    function expandBidUnits(bids, input) {
+      const out = [];
+      const sorted = bids.filter(b => b.input === input).slice().sort((a, b) => b.price - a.price);
+      for (const bid of sorted) {
+        for (let i = 0; i < bid.qty; i++) out.push({ sectorName: bid.sectorName, price: bid.price, input });
+      }
+      return out;
+    }
+
+    function computeDisplaced(consumed, bids) {
+      const payload = {
+        total: 0,
+        byInputTotals: { steel: 0, rubber: 0, electronics: 0, labor: 0 },
+        byInputAvg: { steel: 0, rubber: 0, electronics: 0, labor: 0 },
+        byInputUnits: { steel: [], rubber: [], electronics: [], labor: [] }
+      };
+      for (const input of INPUT_LIST) {
+        const units = expandBidUnits(bids, input).slice(0, consumed[input]);
+        const sum = units.reduce((s, u) => s + u.price, 0);
+        payload.byInputUnits[input] = units;
+        payload.byInputTotals[input] = sum;
+        payload.byInputAvg[input] = units.length ? sum / units.length : 0;
+        payload.total += sum;
+      }
+      return payload;
+    }
+
+    function computeExternalSales(stock, bids) {
+      const leftover = { ...stock };
+      const fills = [];
+      let totalRevenue = 0;
+      for (const input of INPUT_LIST) {
+        let available = stock[input] || 0;
+        const sorted = bids.filter(b => b.input === input).slice().sort((a, b) => b.price - a.price);
+        for (const bid of sorted) {
+          if (available <= 0) break;
+          const filled = Math.min(available, bid.qty);
+          if (filled <= 0) continue;
+          const revenue = filled * bid.price;
+          fills.push({ input, sectorName: bid.sectorName, filled, price: bid.price, revenue });
+          totalRevenue += revenue;
+          available -= filled;
+        }
+        leftover[input] = Math.max(0, available);
+      }
+      return { totalRevenue, fills, leftover };
+    }
+
+    function evaluatePlan(stocks, allocation, orders, bids) {
+      const used = sumInputUse(allocation);
+      const remaining = {};
+      let feasible = true;
+      for (const input of INPUT_LIST) {
+        remaining[input] = stocks[input] - used[input];
+        if (remaining[input] < 0) feasible = false;
+      }
+      let carRevenue = 0;
+      for (const p of PRODUCT_LIST) {
+        const qty = Math.min(allocation[p], orders[p].qty);
+        carRevenue += qty * orders[p].price;
+      }
+      const allExternal = computeExternalSales(stocks, bids);
+      let externalAfter = { totalRevenue: 0 };
+      let displaced = {
+        total: 0,
+        byInputTotals: { steel: 0, rubber: 0, electronics: 0, labor: 0 },
+        byInputAvg: { steel: 0, rubber: 0, electronics: 0, labor: 0 },
+        byInputUnits: { steel: [], rubber: [], electronics: [], labor: [] }
+      };
+      if (feasible) {
+        externalAfter = computeExternalSales(remaining, bids);
+        displaced = computeDisplaced(used, bids);
+      }
+      return {
+        feasible, used, remaining, carRevenue,
+        externalAllRevenue: allExternal.totalRevenue,
+        externalAfterBuildRevenue: externalAfter.totalRevenue,
+        expectedTotal: feasible ? carRevenue + externalAfter.totalRevenue : 0,
+        displaced
+      };
+    }
+
+    function buildProductOpportunityRows(allocation, orders, avgInputOpp) {
+      const rows = [];
+      for (const p of PRODUCT_LIST) {
+        const qty = allocation[p];
+        if (qty <= 0) continue;
+        const recipe = PRODUCTS[p].recipe;
+        const inputValues = {};
+        let perUnitOpp = 0;
+        for (const input of INPUT_LIST) {
+          const v = (avgInputOpp[input] || 0) * recipe[input];
+          inputValues[input] = v;
+          perUnitOpp += v;
+        }
+        const soldFor = orders[p].price;
+        rows.push({
+          product: p,
+          name: PRODUCTS[p].name,
+          qty,
+          soldFor,
+          perUnitOpp,
+          netPerUnit: soldFor - perUnitOpp,
+          totalNet: (soldFor - perUnitOpp) * qty,
+          inputValues,
+          recipe
+        });
+      }
+      return rows;
+    }
+
+    function resolveRound(stocks, allocation, orders, bids) {
+      const used = sumInputUse(allocation);
+      const remainingAfterBuild = {};
+      for (const input of INPUT_LIST) remainingAfterBuild[input] = Math.max(0, stocks[input] - used[input]);
+
+      const carSalesDetails = PRODUCT_LIST.map(p => {
+        const sold = Math.min(allocation[p], orders[p].qty);
+        const price = orders[p].price;
+        return { product: p, name: PRODUCTS[p].name, sold, price, revenue: sold * price };
+      });
+      const carRevenue = carSalesDetails.reduce((s, r) => s + r.revenue, 0);
+      const external = computeExternalSales(remainingAfterBuild, bids);
+      const displaced = computeDisplaced(used, bids);
+      const productOpportunityRows = buildProductOpportunityRows(allocation, orders, displaced.byInputAvg);
+      const sellAll = computeExternalSales(stocks, bids).totalRevenue;
+      const avgByInput = {};
+      for (const input of INPUT_LIST) {
+        const stats = bids.filter(b => b.input === input);
+        const q = stats.reduce((s, b) => s + b.qty, 0);
+        const v = stats.reduce((s, b) => s + (b.qty * b.price), 0);
+        avgByInput[input] = q ? v / q : 0;
+      }
+      return {
+        produced: { ...allocation },
+        used,
+        remainingAfterBuild,
+        carSalesDetails,
+        carRevenue,
+        externalRevenue: external.totalRevenue,
+        externalFills: external.fills,
+        totalRevenue: carRevenue + external.totalRevenue,
+        leftoverAfterExternal: external.leftover,
+        displaced,
+        productOpportunityRows,
+        sellAllRevenue: sellAll,
+        avgByInput
+      };
+    }
+
+    function computeBenchmark(stocks, orders, bids) {
+      let best = { revenue: -Infinity, combo: { economy: 0, sedan: 0, van: 0 }, carRevenue: 0, externalRevenue: 0 };
+      for (let e = 0; e <= orders.economy.qty; e++) {
+        for (let s = 0; s <= orders.sedan.qty; s++) {
+          for (let v = 0; v <= orders.van.qty; v++) {
+            const combo = { economy: e, sedan: s, van: v };
+            const used = sumInputUse(combo);
+            const remaining = {};
+            let feasible = true;
+            for (const input of INPUT_LIST) {
+              remaining[input] = stocks[input] - used[input];
+              if (remaining[input] < 0) { feasible = false; break; }
+            }
+            if (!feasible) continue;
+            const carRevenue = e * orders.economy.price + s * orders.sedan.price + v * orders.van.price;
+            const externalRevenue = computeExternalSales(remaining, bids).totalRevenue;
+            const total = carRevenue + externalRevenue;
+            if (total > best.revenue) best = { revenue: total, combo, carRevenue, externalRevenue };
+          }
+        }
+      }
+      return best;
+    }
+
+    function chooseInputForSector(rng, sector) {
+      const roll = rng();
+      if (roll < 0.58) return sector.primaryInput;
+      if (roll < 0.83) return sector.secondaryInput;
+      return pick(rng, INPUT_LIST);
+    }
+
+    function shuffleInPlace(rng, arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+      }
+      return arr;
+    }
+
+    function generateRoundBids(rng, roundIndex) {
+      const bids = [];
+      const ambCount = randInt(rng, 1, 3);
+      const cats = ["high", "high", "low", "low"];
+      for (let i = 0; i < ambCount; i++) cats.push("amb");
+      shuffleInPlace(rng, cats);
+      for (let i = 0; i < cats.length; i++) {
+        const category = cats[i];
+        const sector = pick(rng, SECTORS);
+        const input = chooseInputForSector(rng, sector);
+        const qty = randInt(rng, 1, 6);
+        const band = PRICE_BANDS[input];
+        let min, max;
+        if (category === "high") {
+          min = Math.max(band.min, Math.round(band.target * 1.2));
+          max = band.max;
+        } else if (category === "low") {
+          min = band.min;
+          max = Math.min(band.max, Math.round(band.target * 0.8));
+        } else {
+          min = Math.max(band.min, Math.round(band.target * 0.9));
+          max = Math.min(band.max, Math.round(band.target * 1.1));
+        }
+        if (min > max) { min = band.min; max = band.max; }
+        const raw = randInt(rng, min, max);
+        const jittered = Math.round(raw * randBetween(rng, 0.96, 1.04) / 10) * 10;
+        const price = Math.max(band.min, Math.min(band.max, jittered));
+        bids.push({ id: `r${roundIndex}b${i}`, sectorId: sector.id, sectorName: sector.name, input, qty, price });
+      }
+      return bids;
+    }
+
+    function spikeInputBids(rng, bids, input, factor) {
+      let touched = 0;
+      for (const bid of bids) {
+        if (bid.input === input) {
+          bid.price = Math.round((bid.price * factor) / 10) * 10;
+          bid.price = Math.min(PRICE_BANDS[input].max, Math.max(PRICE_BANDS[input].min, bid.price));
+          touched++;
+        }
+      }
+      if (!touched) {
+        const sector = pick(rng, SECTORS);
+        bids.push({
+          id: `shock-${input}-${Math.floor(rng() * 100000)}`,
+          sectorId: sector.id,
+          sectorName: sector.name,
+          input,
+          qty: randInt(rng, 3, 6),
+          price: Math.min(PRICE_BANDS[input].max, Math.round((PRICE_BANDS[input].target * factor) / 10) * 10)
+        });
+      }
+    }
+
+    function computePressures(bids) {
+      const pressures = {};
+      for (const input of INPUT_LIST) {
+        const totalValue = bids.filter(b => b.input === input).reduce((s, b) => s + b.qty * b.price, 0);
+        const restockValue = INPUTS[input].restockPerRound * PRICE_BANDS[input].mid;
+        if (totalValue > 2 * restockValue) pressures[input] = "critical";
+        else if (totalValue > 1.2 * restockValue) pressures[input] = "high";
+        else if (totalValue > 0.6 * restockValue) pressures[input] = "moderate";
+        else pressures[input] = "low";
+      }
+      return pressures;
+    }
+
+    function pickHints(rng, pressures, shock) {
+      const triggers = [];
+      if (shock) triggers.push("shock");
+      for (const input of INPUT_LIST) {
+        const level = pressures[input];
+        if (level === "high" || level === "critical") triggers.push(`${input}_high`);
+        if (level === "low") triggers.push(`${input}_low`);
+      }
+      const possible = HINT_POOL.filter(h => triggers.includes(h.trigger));
+      const fallback = HINT_POOL.filter(h => h.trigger === "general");
+      const pool = possible.length ? possible : fallback;
+      const count = shock ? 2 : randInt(rng, 1, 2);
+      const chosen = [];
+      const local = pool.slice();
+      while (chosen.length < count && local.length) {
+        const idx = randInt(rng, 0, local.length - 1);
+        chosen.push(local[idx].text);
+        local.splice(idx, 1);
+      }
+      if (!chosen.length) chosen.push(pick(rng, fallback).text);
+      return chosen;
+    }
+
+    function generateRounds(seed) {
+      const rng = mulberry32(seed);
+      const rounds = [];
+      const round3ShockInput = pick(rng, INPUT_LIST);
+      const round5ShockInput = pick(rng, INPUT_LIST);
+      const round5Product = pick(rng, PRODUCT_LIST);
+      for (let i = 0; i < ROUND_COUNT; i++) {
+        const orders = {
+          economy: { qty: randInt(rng, PRODUCTS.economy.baseQty[0], PRODUCTS.economy.baseQty[1]), price: PRODUCTS.economy.price },
+          sedan: { qty: randInt(rng, PRODUCTS.sedan.baseQty[0], PRODUCTS.sedan.baseQty[1]), price: PRODUCTS.sedan.price },
+          van: { qty: randInt(rng, PRODUCTS.van.baseQty[0], PRODUCTS.van.baseQty[1]), price: PRODUCTS.van.price }
+        };
+        const bids = generateRoundBids(rng, i);
+        const shock = { active: false, input: null, productDrop: null, factor: 1 };
+        if (i === 2) {
+          shock.active = true;
+          shock.input = round3ShockInput;
+          shock.factor = randBetween(rng, 1.4, 1.8);
+          spikeInputBids(rng, bids, round3ShockInput, shock.factor);
+        }
+        if (i === 4) {
+          shock.active = true;
+          shock.input = round5ShockInput;
+          shock.factor = randBetween(rng, 1.4, 1.8);
+          spikeInputBids(rng, bids, round5ShockInput, shock.factor);
+          orders[round5Product].qty = Math.max(0, orders[round5Product].qty - 2);
+          shock.productDrop = round5Product;
+        }
+        const pressures = computePressures(bids);
+        const hints = pickHints(rng, pressures, shock.active);
+        rounds.push({ index: i, orders, bids, pressures, hints, shock });
+      }
+      return rounds;
+    }
+
+    function maxFeasibleIfSolo(product, stocks, orderQty) {
+      const recipe = PRODUCTS[product].recipe;
+      let max = Infinity;
+      for (const input of INPUT_LIST) max = Math.min(max, Math.floor(stocks[input] / recipe[input]));
+      return Math.max(0, Math.min(orderQty, max));
+    }
+
+    function postmortemNarrative(outcome, benchmark, mode) {
+      const lines = [];
+      const gap = benchmark.revenue - outcome.totalRevenue;
+      const rows = outcome.productOpportunityRows.slice().sort((a, b) => a.totalNet - b.totalNet);
+      const worst = rows[0] || null;
+      const scarcest = INPUT_LIST.map(input => ({ input, avg: outcome.avgByInput[input] || 0 })).sort((a, b) => b.avg - a.avg)[0];
+      if (gap <= 500) {
+        lines.push(`Strong allocation: you were within ${fmtMoney(gap)} of benchmark.`);
+      } else if (worst && worst.netPerUnit < 0) {
+        const topInput = INPUT_LIST.map(input => ({ input, value: worst.inputValues[input] })).sort((a, b) => b.value - a.value)[0];
+        const displaced = outcome.displaced.byInputUnits[topInput.input] || [];
+        const sectors = uniq(displaced.map(u => u.sectorName)).slice(0, 2).join(" and ") || "outside sectors";
+        if (mode === "revealed") {
+          lines.push(`Building ${worst.qty} ${worst.name.toLowerCase()} pulled ${worst.qty * worst.recipe[topInput.input]} ${INPUTS[topInput.input].name.toLowerCase()} from ${sectors}, displacing about ${fmtMoney(worst.inputValues[topInput.input])} per unit.`);
+        } else {
+          lines.push(`Building ${worst.qty} ${worst.name.toLowerCase()} consumed high-pressure ${INPUTS[topInput.input].name.toLowerCase()}, displacing roughly ${fmtMoney(worst.inputValues[topInput.input])} per unit.`);
+        }
+        lines.push(`Each ${worst.name.toLowerCase()} sold for ${fmtMoney(worst.soldFor)} while inputs were worth ${fmtMoney(worst.perUnitOpp)} externally (${fmtSigned(worst.netPerUnit)}).`);
+      } else if (!rows.length) {
+        lines.push(`You built nothing and captured ${fmtMoney(outcome.externalRevenue)} from external sales.`);
+      }
+      if (outcome.sellAllRevenue > outcome.totalRevenue) {
+        lines.push(`Selling everything externally would have earned ${fmtMoney(outcome.sellAllRevenue - outcome.totalRevenue)} more.`);
+      }
+      lines.push(`${INPUTS[scarcest.input].name} was scarcest by price pressure (avg ${fmtMoney(scarcest.avg)}). Benchmark mix: E${benchmark.combo.economy}, S${benchmark.combo.sedan}, V${benchmark.combo.van}.`);
+      return lines.slice(0, 3);
+    }
+
+    function currentRound() { return state.rounds[state.roundIndex]; }
+    function prepareRound() {
+      const round = currentRound();
+      state.benchmark = computeBenchmark(state.stocks, round.orders, round.bids);
+      state.roundResult = null;
+      state.allocation = createEmptyAllocation();
+      state.phase = "allocation";
+      state.resolutionRunning = false;
+    }
+
+    function initializeGame() {
+      const base = Math.floor(Date.now() % 2147483646);
+      state.seed = base + 1;
+      state.rounds = generateRounds(state.seed);
+      state.runResults = { blind: [], revealed: [] };
+      state.cumulative = { blind: { revenue: 0, benchmark: 0 }, revealed: { revenue: 0, benchmark: 0 } };
+      startRun("blind");
+    }
+
+    function startRun(mode) {
+      state.mode = mode;
+      state.roundIndex = 0;
+      state.phase = "allocation";
+      state.stocks = getInitialStocks();
+      state.allocation = createEmptyAllocation();
+      state.benchmark = null;
+      state.roundResult = null;
+      state.lastRoundSummary = null;
+      state.resolutionRunning = false;
+      if (mode === "revealed") {
+        state.runResults.revealed = [];
+        state.cumulative.revealed = { revenue: 0, benchmark: 0 };
+      }
+      prepareRound();
+      state.screen = "game";
+      render();
+    }
+
+    function render() {
+      for (const key of Object.keys(dom.screens)) dom.screens[key].classList.toggle("active", key === state.screen);
+      if (state.screen === "game") renderGame();
+      else if (state.screen === "summary") renderSummary();
+      else if (state.screen === "final") renderFinal();
+    }
+
+    function renderGame() {
+      const round = currentRound();
+      const plan = evaluatePlan(state.stocks, state.allocation, round.orders, round.bids);
+      dom.modeBadge.className = `mono ${state.mode === "blind" ? "mode-blind" : "mode-revealed"}`;
+      dom.modeBadge.textContent = state.mode === "blind" ? "BLIND ALLOCATION" : "REVEALED MARKET";
+      dom.roundLabel.textContent = `ROUND ${state.roundIndex + 1} / ${ROUND_COUNT}`;
+      dom.seedLabel.textContent = `SEED ${state.seed}`;
+      renderBriefing(round);
+      renderAllocation(round, plan);
+      renderMarket(round, plan);
+      renderResults(round, plan);
+    }
+
+    function renderBriefing(round) {
+      const stockRows = INPUT_LIST.map(input => `<div class="stock"><span>${INPUTS[input].name}</span><span class="mono">${state.stocks[input]} units</span></div>`).join("");
+      const orderRows = PRODUCT_LIST.map(p => `<div class="order"><span>${PRODUCTS[p].name}</span><span class="mono">up to ${round.orders[p].qty}</span><span class="mono">${fmtMoney(round.orders[p].price)}</span></div>`).join("");
+      const prev = state.lastRoundSummary ? `
+        <div class="divider"></div>
+        <h3>Last Round</h3>
+        <div class="row"><span>Revenue</span><span class="value">${fmtMoney(state.lastRoundSummary.revenue)}</span></div>
+        <div class="row"><span>Benchmark</span><span class="value">${fmtMoney(state.lastRoundSummary.benchmark)}</span></div>
+        <div class="row"><span>Gap</span><span class="value ${state.lastRoundSummary.gap >= 0 ? "pos" : "neg"}">${fmtSigned(state.lastRoundSummary.gap)}</span></div>
+      ` : "";
+      dom.briefingPanel.innerHTML = `
+        <h3>Briefing</h3>
+        <div class="tiny">Round ${state.roundIndex + 1} stocks after restock/carry rules.</div>
+        <div class="divider"></div>
+        <h3>Input Stocks</h3>
+        ${stockRows}
+        <div class="divider"></div>
+        <h3>Dealer Orders</h3>
+        ${orderRows}
+        ${prev}
+      `;
+    }
+
+    function renderAllocation(round, plan) {
+      const rows = PRODUCT_LIST.map(p => {
+        const order = round.orders[p];
+        const rec = PRODUCTS[p].recipe;
+        const maxSolo = maxFeasibleIfSolo(p, state.stocks, order.qty);
+        const qty = state.allocation[p];
+        return `
+          <div class="product">
+            <div>
+              <div class="product-head">${PRODUCTS[p].name}</div>
+              <div class="tiny">recipe: ${rec.steel} steel, ${rec.rubber} rubber, ${rec.electronics} electronics, ${rec.labor} labor</div>
+              <div class="tiny">dealer wants ${order.qty} @ ${fmtMoney(order.price)} | max solo ${maxSolo}</div>
+              <div class="tiny">planned revenue: ${fmtMoney(qty * order.price)}</div>
+            </div>
+            <div class="qty">
+              <button data-role="qty" data-product="${p}" data-delta="-1" ${state.phase !== "allocation" ? "disabled" : ""}>-</button>
+              <input data-role="qty-input" data-product="${p}" type="number" min="0" max="${order.qty}" value="${qty}" ${state.phase !== "allocation" ? "disabled" : ""}>
+              <button data-role="qty" data-product="${p}" data-delta="1" ${state.phase !== "allocation" ? "disabled" : ""}>+</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const usedRows = INPUT_LIST.map(input => {
+        const over = plan.remaining[input] < 0;
+        return `<div class="stock ${over ? "over" : ""}"><span>${INPUTS[input].name}: ${plan.used[input]} / ${state.stocks[input]}</span><span class="mono">remaining ${Math.max(0, plan.remaining[input])}</span></div>`;
+      }).join("");
+      const warn = plan.feasible ? "" : `<div class="warn">Allocation exceeds available stocks. Reduce quantities.</div>`;
+
+      const oppPanel = state.mode === "revealed" ? `
+        <div class="divider"></div>
+        <h3>Live Opportunity Cost</h3>
+        ${INPUT_LIST.map(input => `<div class="row"><span>${INPUTS[input].name} displaced</span><span class="value">${fmtMoney(plan.displaced.byInputTotals[input])}</span></div>`).join("")}
+        <div class="divider"></div>
+        <div class="row"><span>Total opportunity cost</span><span class="value">${fmtMoney(plan.displaced.total)}</span></div>
+        <div class="row"><span>Expected car revenue</span><span class="value">${fmtMoney(plan.carRevenue)}</span></div>
+        <div class="row"><span>Expected total revenue</span><span class="value">${fmtMoney(plan.expectedTotal)}</span></div>
+        <div class="row"><span>Sell all externally</span><span class="value">${fmtMoney(plan.externalAllRevenue)}</span></div>
+        <div class="row"><span>Net value of building</span><span class="value ${plan.expectedTotal - plan.externalAllRevenue >= 0 ? "pos" : "neg"}">${fmtSigned(plan.expectedTotal - plan.externalAllRevenue)}</span></div>
+      ` : "";
+
+      dom.allocationPanel.innerHTML = `
+        <h3>Allocation Panel</h3>
+        ${rows}
+        <div class="matrix">
+          <div class="sub">
+            <h4>Inputs Required</h4>
+            ${usedRows}
+          </div>
+          <div class="sub">
+            <h4>Totals</h4>
+            <div class="row"><span>Expected car revenue</span><span class="value">${fmtMoney(plan.carRevenue)}</span></div>
+            <div class="row"><span>Expected external</span><span class="value">${fmtMoney(plan.externalAfterBuildRevenue)}</span></div>
+            <div class="row"><span>Expected total</span><span class="value">${fmtMoney(plan.expectedTotal)}</span></div>
+          </div>
+        </div>
+        ${warn}
+        ${oppPanel}
+        <button id="confirmBtn" class="btn" ${!plan.feasible || state.phase !== "allocation" ? "disabled" : ""}>Confirm Allocation</button>
+      `;
+    }
+
+    function renderMarket(round, plan) {
+      if (state.mode === "blind") {
+        const pressureRows = INPUT_LIST.map(input => {
+          const level = round.pressures[input];
+          const bar = `[${"#".repeat(levelBars(level))}${".".repeat(5 - levelBars(level))}]`;
+          return `<div class="pressure ${level}"><span>${INPUTS[input].name}</span><span class="bar mono">${bar}</span><span class="mono">${level.toUpperCase()}</span></div>`;
+        }).join("");
+        const hints = round.hints.map(line => `<div>"${line}"</div>`).join("");
+        dom.marketPanel.innerHTML = `
+          <h3>Pressure Indicators</h3>
+          ${pressureRows}
+          <div class="hint">
+            <div class="tiny mono">sector memo</div>
+            ${hints}
+          </div>
+        `;
+        return;
+      }
+
+      const groups = INPUT_LIST.map(input => {
+        const bids = round.bids.filter(b => b.input === input).slice().sort((a, b) => b.price - a.price);
+        let displacedRemaining = plan.used[input];
+        const rows = bids.length ? bids.map(bid => {
+          const displacedUnits = Math.min(displacedRemaining, bid.qty);
+          displacedRemaining -= displacedUnits;
+          const full = displacedUnits === bid.qty && bid.qty > 0;
+          const partial = displacedUnits > 0 && displacedUnits < bid.qty;
+          const cls = full ? "displaced" : partial ? "partial displaced" : "";
+          const tag = displacedUnits > 0 ? `<span class="tag">displaced ${displacedUnits}/${bid.qty}</span>` : "";
+          return `<div class="bid ${cls}"><span>${bid.sectorName}</span><span class="mono">${bid.qty} @ ${fmtMoney(bid.price)}</span><span class="mono">${fmtMoney(bid.qty * bid.price)} ${tag}</span></div>`;
+        }).join("") : `<div class="tiny">No outside bids</div>`;
+        return `<div class="bidgroup"><h4>${INPUTS[input].name} outside bids</h4>${rows}</div>`;
+      }).join("");
+
+      dom.marketPanel.innerHTML = `<h3>Outside Bid Table</h3>${groups}`;
+    }
+
+    function renderResults(round, plan) {
+      const runTotals = state.cumulative[state.mode];
+      if (state.phase === "allocation") {
+        dom.resultsPanel.innerHTML = `
+          <h3>Results / Postmortem</h3>
+          <div class="row"><span>Status</span><span class="value mono">Awaiting confirmed allocation</span></div>
+          <div class="row"><span>Benchmark (this round)</span><span class="value">${fmtMoney(state.benchmark.revenue)}</span></div>
+          <div class="row"><span>Projected gap vs benchmark</span><span class="value ${plan.expectedTotal - state.benchmark.revenue >= 0 ? "pos" : "neg"}">${fmtSigned(plan.expectedTotal - state.benchmark.revenue)}</span></div>
+          <div class="divider"></div>
+          <h3>Cumulative Tracker</h3>
+          <div class="row"><span>Cumulative revenue</span><span class="value">${fmtMoney(runTotals.revenue)}</span></div>
+          <div class="row"><span>Cumulative benchmark</span><span class="value">${fmtMoney(runTotals.benchmark)}</span></div>
+          <div class="row"><span>Cumulative gap</span><span class="value ${runTotals.revenue - runTotals.benchmark >= 0 ? "pos" : "neg"}">${fmtSigned(runTotals.revenue - runTotals.benchmark)}</span></div>
+          <div class="row"><span>Efficiency</span><span class="value">${pct(runTotals.revenue, runTotals.benchmark)}</span></div>
+        `;
+        return;
+      }
+
+      if (state.phase === "resolution") {
+        dom.resultsPanel.innerHTML = `
+          <h3>Resolution</h3>
+          <div class="resolution">
+            <div class="row"><span>Round total revenue</span><span id="resolutionTotal" class="value mono">${fmtMoney(0)}</span></div>
+            <ul id="resolutionLog"></ul>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.phase === "postmortem") {
+        const outcome = state.roundResult;
+        const benchmark = state.benchmark;
+        const curRev = runTotals.revenue + outcome.totalRevenue;
+        const curBench = runTotals.benchmark + benchmark.revenue;
+        const gap = outcome.totalRevenue - benchmark.revenue;
+        const lines = postmortemNarrative(outcome, benchmark, state.mode);
+
+        const opRows = outcome.productOpportunityRows.length ? outcome.productOpportunityRows.map(row => {
+          if (state.mode === "blind") {
+            return `<div class="op"><span>${row.qty} x ${row.name}: inputs externally worth about ${fmtMoney(row.perUnitOpp)} each</span><span class="mono">sold ${fmtMoney(row.soldFor)}</span><span class="mono ${row.netPerUnit >= 0 ? "pos" : "neg"}">${fmtSigned(row.netPerUnit)}</span></div>`;
+          }
+          const itemized = INPUT_LIST.map(input => `${row.recipe[input]} ${INPUTS[input].name.toLowerCase()} -> ${fmtMoney(row.inputValues[input])}`).join(" | ");
+          return `<div class="op"><span>${row.qty} x ${row.name}: ${itemized}</span><span class="mono">sold ${fmtMoney(row.soldFor)}</span><span class="mono ${row.netPerUnit >= 0 ? "pos" : "neg"}">${fmtSigned(row.netPerUnit)}</span></div>`;
+        }).join("") : `<div class="tiny">No cars produced. All value came from external input sales.</div>`;
+
+        dom.resultsPanel.innerHTML = `
+          <h3>Postmortem</h3>
+          <div class="post">
+            <h4>Round Score</h4>
+            <div class="row"><span>Car sales revenue</span><span class="value">${fmtMoney(outcome.carRevenue)}</span></div>
+            <div class="row"><span>External input sales</span><span class="value">${fmtMoney(outcome.externalRevenue)}</span></div>
+            <div class="row"><span>Total revenue</span><span class="value">${fmtMoney(outcome.totalRevenue)}</span></div>
+            <div class="divider"></div>
+            <h4>Benchmark</h4>
+            <div class="row"><span>Benchmark revenue</span><span class="value">${fmtMoney(benchmark.revenue)}</span></div>
+            <div class="row"><span>Your revenue</span><span class="value">${fmtMoney(outcome.totalRevenue)}</span></div>
+            <div class="row"><span>Gap</span><span class="value ${gap >= 0 ? "pos" : "neg"}">${fmtSigned(gap)}</span></div>
+            <div class="tiny">Benchmark mix: economy ${benchmark.combo.economy}, sedan ${benchmark.combo.sedan}, van ${benchmark.combo.van}</div>
+            <div class="divider"></div>
+            <h4>Opportunity Cost Breakdown</h4>
+            ${opRows}
+            <div class="divider"></div>
+            <h4>Qualitative Postmortem</h4>
+            ${lines.map(l => `<div class="op"><span>${l}</span></div>`).join("")}
+            <div class="divider"></div>
+            <h4>Cumulative Tracker</h4>
+            <div class="row"><span>Cumulative revenue</span><span class="value">${fmtMoney(curRev)}</span></div>
+            <div class="row"><span>Cumulative benchmark</span><span class="value">${fmtMoney(curBench)}</span></div>
+            <div class="row"><span>Cumulative gap</span><span class="value ${curRev - curBench >= 0 ? "pos" : "neg"}">${fmtSigned(curRev - curBench)}</span></div>
+            <div class="row"><span>Efficiency</span><span class="value">${pct(curRev, curBench)}</span></div>
+            <button id="nextRoundBtn" class="btn">${state.roundIndex === ROUND_COUNT - 1 ? (state.mode === "blind" ? "Finish Blind Run" : "View Final Report") : "Next Round"}</button>
+          </div>
+        `;
+      }
+    }
+
+    function renderSummary() {
+      const blind = state.cumulative.blind;
+      dom.summaryWrap.innerHTML = `
+        <h2>BLIND RUN COMPLETE</h2>
+        <div class="row"><span>Total revenue</span><span class="value">${fmtMoney(blind.revenue)}</span></div>
+        <div class="row"><span>Benchmark revenue</span><span class="value">${fmtMoney(blind.benchmark)}</span></div>
+        <div class="row"><span>Efficiency</span><span class="value">${pct(blind.revenue, blind.benchmark)}</span></div>
+        <div class="divider"></div>
+        <p>You allocated inputs across 6 rounds without seeing outside bids.</p>
+        <p>Now replay the same economy with full bid visibility.</p>
+        <button id="startRevealedBtn" class="btn">Start Revealed Run</button>
+      `;
+    }
+
+    function renderFinal() {
+      const blindRows = state.runResults.blind;
+      const revRows = state.runResults.revealed;
+      const lines = [];
+      for (let i = 0; i < ROUND_COUNT; i++) {
+        const b = blindRows[i] || { revenue: 0, benchmark: 0 };
+        const r = revRows[i] || { revenue: 0, benchmark: b.benchmark };
+        lines.push(`<tr><td>Round ${i + 1}</td><td>${fmtMoney(b.revenue)}</td><td>${fmtMoney(r.revenue)}</td><td>${fmtMoney(b.benchmark)}</td></tr>`);
+      }
+      const blindTotal = state.cumulative.blind.revenue;
+      const revTotal = state.cumulative.revealed.revenue;
+      const benchmarkTotal = state.cumulative.revealed.benchmark || state.cumulative.blind.benchmark;
+      const improvement = revTotal - blindTotal;
+      const improvementPct = blindTotal > 0 ? `${((improvement / blindTotal) * 100).toFixed(1)}%` : "0.0%";
+      dom.finalWrap.innerHTML = `
+        <h2>MARKET SIGNALS - FINAL REPORT</h2>
+        <table>
+          <thead><tr><th></th><th>BLIND</th><th>REVEALED</th><th>BENCHMARK</th></tr></thead>
+          <tbody>
+            ${lines.join("")}
+            <tr><td>TOTAL</td><td>${fmtMoney(blindTotal)}</td><td>${fmtMoney(revTotal)}</td><td>${fmtMoney(benchmarkTotal)}</td></tr>
+            <tr><td>Efficiency</td><td>${pct(blindTotal, benchmarkTotal)}</td><td>${pct(revTotal, benchmarkTotal)}</td><td>100.0%</td></tr>
+          </tbody>
+        </table>
+        <div class="divider"></div>
+        <div class="row"><span>Improvement from price visibility</span><span class="value ${improvement >= 0 ? "pos" : "neg"}">${fmtSigned(improvement)} (${improvementPct})</span></div>
+        <div class="thesis">
+          With 4 inputs and 5 outside sectors, visible factor bids improved your allocation by ${improvementPct}.<br>
+          The real economy has millions of inputs and billions of competing uses.<br>
+          The calculation problem is not a thought experiment. You just played it.
+        </div>
+        <button id="playAgainBtn" class="btn">Play Again (new seed)</button>
+      `;
+    }
+
+    async function animateNumber(el, from, to, duration) {
+      return new Promise(resolve => {
+        const start = performance.now();
+        function tick(now) {
+          const p = Math.min((now - start) / duration, 1);
+          const eased = 1 - Math.pow(1 - p, 3);
+          const v = Math.round(from + (to - from) * eased);
+          el.textContent = fmtMoney(v);
+          if (p < 1) requestAnimationFrame(tick); else resolve();
+        }
+        requestAnimationFrame(tick);
+      });
+    }
+
+    async function runResolution(outcome) {
+      const log = document.getElementById("resolutionLog");
+      const totalEl = document.getElementById("resolutionTotal");
+      if (!log || !totalEl) return;
+      let total = 0;
+      const steps = [{ text: `Produced ${outcome.produced.economy} economy, ${outcome.produced.sedan} sedans, ${outcome.produced.van} vans.`, amount: 0 }];
+      for (const sale of outcome.carSalesDetails) {
+        if (sale.sold > 0) steps.push({ text: `${sale.name}: sold ${sale.sold} @ ${fmtMoney(sale.price)} = ${fmtMoney(sale.revenue)}`, amount: sale.revenue });
+      }
+      if (!outcome.externalFills.length) {
+        steps.push({ text: "No external bids were filled this round.", amount: 0 });
+      } else {
+        for (const f of outcome.externalFills) steps.push({ text: `${f.sectorName} bought ${f.filled} ${INPUTS[f.input].name.toLowerCase()} @ ${fmtMoney(f.price)} = ${fmtMoney(f.revenue)}`, amount: f.revenue });
+      }
+      for (const step of steps) {
+        const li = document.createElement("li");
+        li.textContent = step.text;
+        log.appendChild(li);
+        if (step.amount > 0) {
+          await animateNumber(totalEl, total, total + step.amount, 500);
+          total += step.amount;
+        }
+        await sleep(180);
+      }
+      totalEl.textContent = fmtMoney(outcome.totalRevenue);
+      await sleep(260);
+    }
+
+    function handleConfirm() {
+      const round = currentRound();
+      const plan = evaluatePlan(state.stocks, state.allocation, round.orders, round.bids);
+      if (!plan.feasible || state.resolutionRunning) return;
+      const outcome = resolveRound(state.stocks, state.allocation, round.orders, round.bids);
+      state.roundResult = outcome;
+      state.phase = "resolution";
+      state.resolutionRunning = true;
+      render();
+      runResolution(outcome).then(() => {
+        state.phase = "postmortem";
+        state.resolutionRunning = false;
+        render();
+      });
+    }
+
+    function goNextRound() {
+      const mode = state.mode;
+      const outcome = state.roundResult;
+      const benchmark = state.benchmark;
+      if (!outcome || !benchmark) return;
+      state.runResults[mode].push({ round: state.roundIndex + 1, revenue: outcome.totalRevenue, benchmark: benchmark.revenue });
+      state.cumulative[mode].revenue += outcome.totalRevenue;
+      state.cumulative[mode].benchmark += benchmark.revenue;
+      state.lastRoundSummary = { revenue: outcome.totalRevenue, benchmark: benchmark.revenue, gap: outcome.totalRevenue - benchmark.revenue };
+      if (state.roundIndex < ROUND_COUNT - 1) {
+        state.stocks = nextStocksFromLeftover(outcome.leftoverAfterExternal);
+        state.roundIndex += 1;
+        prepareRound();
+        render();
+        return;
+      }
+      state.screen = mode === "blind" ? "summary" : "final";
+      render();
+    }
+
+    function updateQty(product, value) {
+      if (!PRODUCTS[product]) return;
+      const round = currentRound();
+      const maxOrder = round.orders[product].qty;
+      state.allocation[product] = Math.max(0, Math.min(maxOrder, Math.floor(Number.isFinite(value) ? value : 0)));
+      render();
+    }
+
+    document.getElementById("startBlindBtn").addEventListener("click", initializeGame);
+
+    document.addEventListener("click", (e) => {
+      const t = e.target;
+      if (!(t instanceof HTMLElement)) return;
+      if (t.dataset.role === "qty") {
+        if (state.phase !== "allocation") return;
+        updateQty(t.dataset.product, state.allocation[t.dataset.product] + Number(t.dataset.delta || 0));
+        return;
+      }
+      if (t.id === "confirmBtn") { if (state.phase === "allocation") handleConfirm(); return; }
+      if (t.id === "nextRoundBtn") { if (state.phase === "postmortem") goNextRound(); return; }
+      if (t.id === "startRevealedBtn") { startRun("revealed"); return; }
+      if (t.id === "playAgainBtn") { initializeGame(); }
+    });
+
+    document.addEventListener("input", (e) => {
+      const t = e.target;
+      if (!(t instanceof HTMLElement)) return;
+      if (t.dataset.role !== "qty-input") return;
+      if (state.phase !== "allocation") return;
+      updateQty(t.dataset.product, Number(t.value));
+    });
+  </script>
+</body>
+</html>
